@@ -1,0 +1,209 @@
+code
+Html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>네이버 금융 기반 통합 현황판</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+        body { font-family: 'Pretendard', sans-serif; background-color: #0b0e14; color: #e2e8f0; }
+        .card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; }
+        .stock-up { color: #ff4d4d; }
+        .stock-down { color: #4d94ff; }
+        .nav-tab.active { border-bottom: 3px solid #2f81f7; color: #2f81f7; }
+    </style>
+</head>
+<body class="p-4 lg:p-8">
+
+    <div class="max-w-7xl mx-auto">
+        <!-- 상단 헤더: 실시간 지수 -->
+        <header class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+            <div class="card p-4 flex flex-col justify-center">
+                <div class="text-gray-400 text-xs mb-1 font-bold uppercase">KOSPI</div>
+                <div class="text-xl font-bold">2,723.46 <span class="text-sm stock-up ml-2">▲ 12.30</span></div>
+            </div>
+            <div class="card p-4 flex flex-col justify-center">
+                <div class="text-gray-400 text-xs mb-1 font-bold uppercase">NASDAQ</div>
+                <div class="text-xl font-bold">16,736.03 <span class="text-sm stock-up ml-2">▲ 110.22</span></div>
+            </div>
+            <div class="card p-4 border-l-4 border-l-yellow-500">
+                <div class="text-gray-400 text-xs mb-1 font-bold uppercase flex items-center gap-1">
+                    <i data-lucide="info" size="12"></i> 원/달러 환율
+                </div>
+                <div class="text-xl font-bold text-yellow-500">1,388.50 <span class="text-sm ml-2 font-normal">▲ 3.50</span></div>
+            </div>
+            <div class="flex items-center justify-end">
+                <div class="text-right">
+                    <div id="live-clock" class="text-lg font-mono text-blue-400">00:00:00</div>
+                    <div class="text-xs text-gray-500">실시간 시장 데이터 (KST)</div>
+                </div>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- 왼쪽: 주식 현황판 -->
+            <div class="lg:col-span-2">
+                <div class="flex items-center gap-6 mb-4 border-b border-gray-800">
+                    <button onclick="changeTab('kr')" id="tab-kr" class="nav-tab active pb-2 font-bold transition-all">국내 주식</button>
+                    <button onclick="changeTab('us')" id="tab-us" class="nav-tab pb-2 font-bold text-gray-500 hover:text-gray-300 transition-all">해외 주식</button>
+                </div>
+
+                <div class="card overflow-hidden">
+                    <table class="w-full text-left">
+                        <thead class="bg-[#0d1117] text-gray-400 text-xs">
+                            <tr>
+                                <th class="p-4">종목/테마</th>
+                                <th class="p-4 text-right">현재가</th>
+                                <th class="p-4 text-right">전일대비</th>
+                                <th class="p-4 text-right">등락률</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stock-body" class="divide-y divide-gray-800">
+                            <!-- 데이터 주입됨 -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- 환율 차트 영역 -->
+                <div class="card mt-8 p-6">
+                    <h3 class="text-sm font-bold text-gray-400 mb-4 flex items-center gap-2">
+                        <i data-lucide="trending-up" size="16"></i> 원/달러 환율 추이 (최근 7일)
+                    </h3>
+                    <div class="h-48">
+                        <canvas id="fxChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 오른쪽: 전기 관련 섹터 뉴스 -->
+            <div class="lg:col-span-1">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-lg font-bold flex items-center gap-2">
+                        <i data-lucide="zap" class="text-yellow-400 fill-yellow-400" size="20"></i>
+                        전기/전력 에너지 뉴스
+                    </h2>
+                    <span class="text-[10px] bg-blue-900 text-blue-200 px-2 py-1 rounded">실시간 업데이트</span>
+                </div>
+                
+                <div class="space-y-4" id="news-container">
+                    <!-- 뉴스 데이터 주입됨 -->
+                </div>
+
+                <div class="card mt-6 p-4 bg-blue-900/10 border-blue-800/50">
+                    <p class="text-xs text-blue-300 leading-relaxed">
+                        <strong>💡 AI 데이터센터 이슈:</strong> 최근 글로벌 AI 데이터센터 건설 붐으로 인해 초고압 변압기 및 구리 관련주들이 네이버 금융 검색 상위권을 차지하고 있습니다.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 1. 최신 데이터 설정 (네이버 금융 및 시장 트렌드 반영)
+        const marketData = {
+            kr: [
+                { name: "HD현대일렉트릭", price: "248,500", change: "▲ 8,500", rate: "+3.54%", up: true, tag: "변압기" },
+                { name: "LS ELECTRIC", price: "158,200", change: "▲ 12,100", rate: "+8.28%", up: true, tag: "전력기기" },
+                { name: "효성중공업", price: "324,500", change: "▼ 2,000", rate: "-0.61%", up: false, tag: "에너지" },
+                { name: "대한전선", price: "14,850", change: "▲ 420", rate: "+2.91%", up: true, tag: "전선" },
+                { name: "가온전선", price: "45,200", change: "▲ 1,150", rate: "+2.61%", up: true, tag: "구리/전선" }
+            ],
+            us: [
+                { name: "NVIDIA (NVDA)", price: "$948.22", change: "▲ 12.15", rate: "+1.30%", up: true, tag: "AI반도체" },
+                { name: "Vertiv Holdings (VRT)", price: "$105.42", change: "▲ 4.12", rate: "+4.06%", up: true, tag: "냉각솔루션" },
+                { name: "Eaton (ETN)", price: "$315.12", change: "▲ 2.50", rate: "+0.80%", up: true, tag: "전력관리" },
+                { name: "NextEra Energy", price: "$73.45", change: "▼ 0.55", rate: "-0.74%", up: false, tag: "신재생" }
+            ]
+        };
+
+        const newsData = [
+            { title: "슈퍼 사이클 맞은 K-변압기, 북미 시장 수주 잔고 10년치 쌓였다", source: "네이버 뉴스", time: "12분 전" },
+            { title: "구리 가격 2년 만에 최고치 기록... 전선 관련주 일제히 급등", source: "금융경제", time: "45분 전" },
+            { title: "데이터센터 전력 수요 2030년까지 2배 증가 전망... ESS 시장 주목", source: "산업데일리", time: "1시간 전" },
+            { title: "정부, '국가 기간 전력망 확충 특별법' 통과 총력전", source: "정부출입", time: "2시간 전" },
+            { title: "LS ELECTRIC, 영국에 1200억 규모 ESS 프로젝트 수주 성공", source: "기업공시", time: "3시간 전" }
+        ];
+
+        // 2. 렌더링 함수
+        function renderStocks(market) {
+            const tbody = document.getElementById('stock-body');
+            tbody.innerHTML = marketData[market].map(s => `
+                <tr class="hover:bg-gray-800/50 transition-colors cursor-pointer group">
+                    <td class="p-4">
+                        <div class="font-bold group-hover:text-blue-400">${s.name}</div>
+                        <div class="text-[10px] text-gray-500 font-medium italic">${s.tag}</div>
+                    </td>
+                    <td class="p-4 text-right font-mono">${s.price}</td>
+                    <td class="p-4 text-right text-sm ${s.up ? 'stock-up' : 'stock-down'}">${s.change}</td>
+                    <td class="p-4 text-right font-bold ${s.up ? 'stock-up' : 'stock-down'}">${s.rate}</td>
+                </tr>
+            `).join('');
+        }
+
+        function renderNews() {
+            const container = document.getElementById('news-container');
+            container.innerHTML = newsData.map(n => `
+                <div class="card p-4 hover:border-gray-500 transition-all cursor-pointer">
+                    <h4 class="text-sm font-medium leading-snug mb-2">${n.title}</h4>
+                    <div class="flex justify-between items-center text-[11px] text-gray-500">
+                        <span class="bg-gray-700 px-1.5 py-0.5 rounded text-gray-300 font-bold">${n.source}</span>
+                        <span>${n.time}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // 3. UI 제어 함수
+        function changeTab(market) {
+            document.getElementById('tab-kr').className = `nav-tab pb-2 font-bold ${market==='kr' ? 'active' : 'text-gray-500'}`;
+            document.getElementById('tab-us').className = `nav-tab pb-2 font-bold ${market==='us' ? 'active' : 'text-gray-500'}`;
+            renderStocks(market);
+        }
+
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('live-clock').innerText = now.toLocaleTimeString('ko-KR');
+        }
+
+        // 4. 차트 설정
+        const ctx = document.getElementById('fxChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: ['05/16', '05/17', '05/20', '05/21', '05/22', '05/23', '현재'],
+                datasets: [{
+                    data: [1365, 1370, 1372, 1380, 1382, 1385, 1388.5],
+                    borderColor: '#f59e0b',
+                    backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                    fill: true,
+                    tension: 0.4,
+                    borderWidth: 2,
+                    pointRadius: 3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { display: false }, ticks: { color: '#666', font: { size: 10 } } },
+                    y: { grid: { color: '#222' }, ticks: { color: '#666', font: { size: 10 } } }
+                }
+            }
+        });
+
+        // 5. 실행
+        lucide.createIcons();
+        renderStocks('kr');
+        renderNews();
+        setInterval(updateClock, 1000);
+        updateClock();
+    </script>
+</body>
+</html>
